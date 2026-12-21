@@ -58,6 +58,8 @@
   h1 { margin: clamp(16px, 4.8vh, 50px) 0 0; font-size: clamp(1rem, 3vw, 1.95rem); font-weight: 350; letter-spacing: .024em; }
   .sep { margin: 0 .38em; color: rgba(255,255,255,.26); }
   .clock { margin: 12px 0 0; font: clamp(.7rem, 2vw, 1rem) var(--mono); }
+  #milliseconds { display: inline-block; min-width: 3ch; font-variant-numeric: tabular-nums; }
+  .fraction { opacity: .55; }
   .unit { color: rgba(255,255,255,.45); font-size: .78em; letter-spacing: .07em; }
   footer {
     margin-top: clamp(16px, 3.8vh, 40px); max-width: 100%; overflow-wrap: anywhere;
@@ -75,7 +77,7 @@
 <main>
   <div id="matrix" role="img" aria-label="Degree progress across eight semesters"></div>
   <h1><span id="years">0</span> YEARS<span class="sep">•</span><span id="months">0</span> MONTHS<span class="sep">•</span><span id="days">0</span> DAYS</h1>
-  <p class="clock"><span id="hours">00</span> <span class="unit">HOURS</span><span class="sep">:</span><span id="minutes">00</span> <span class="unit">MINUTES</span><span class="sep">:</span><span id="seconds">00</span> <span class="unit">SECONDS</span></p>
+  <p class="clock"><span id="hours">00</span> <span class="unit">HOURS</span><span class="sep">:</span><span id="minutes">00</span> <span class="unit">MINUTES</span><span class="sep">:</span><span id="seconds">00</span><span class="fraction">.<span id="milliseconds">000</span></span> <span class="unit">SECONDS</span></p>
   <footer><span id="percent">0.0000</span>% COMPLETED<span class="sep">•</span>WEEK <span id="week">00</span> OF 208<span id="classMeta"><span class="sep">•</span><span id="label">CLASS OF 2030</span></span></footer>
 </main>
 <div id="tip" hidden></div>
@@ -83,6 +85,7 @@
 'use strict';
 const el = id => document.getElementById(id);
 const matrix = el('matrix'), beam = el('beam'), tip = el('tip');
+const milliseconds = el('milliseconds');
 const total = 208, pad = n => String(n).padStart(2, '0');
 const dots = Array.from({length: total}, (_, i) => {
   const cell = document.createElement('div'), dot = document.createElement('span');
@@ -129,15 +132,14 @@ function write(id, value) {
   const node = el(id), text = String(value);
   if (node.textContent !== text) node.textContent = text;
 }
-function render() {
-  const now = new Date(Math.floor(Date.now()/1000)*1000);
+function render(now) {
   const progress = Math.max(0, Math.min(1, (now-start)/(end-start)));
   const done = Math.floor(progress*total);
   const active = now < start ? -1 : done;
   if (previousWeek !== active) {
     dots.forEach((dot,i) => { dot.className = 'dot' + (i < done ? ' done' : i === active ? ' current' : ''); });
     previousWeek = active;
-    scheduleLight();
+    lightNeedsUpdate = true;
   }
   write('percent', (100*progress).toFixed(4));
   write('week', pad(Math.min(total,active+1)));
@@ -156,7 +158,8 @@ matrix.addEventListener('mouseover', event => {
 });
 matrix.addEventListener('mouseleave', () => tip.hidden = true);
 let centers = [], x = 0, y = 0, tx = 0, ty = 0, visible = false, strength = 0, intensity = 1;
-let frame = 0, idleTimer, tickTimer;
+let frame = 0, idleTimer, lightNeedsUpdate = false;
+let previousSecond, wasComplete;
 const levels = new Uint8Array(total);
 function measure() {
   centers = dots.map(dot => {
@@ -166,11 +169,31 @@ function measure() {
   tip.hidden = true;
   scheduleLight();
 }
+function scheduleFrame() {
+  if (!frame && !document.hidden) frame = requestAnimationFrame(updateFrame);
+}
 function scheduleLight() {
-  if (!frame && !document.hidden) frame = requestAnimationFrame(drawLight);
+  lightNeedsUpdate = true;
+  scheduleFrame();
+}
+function updateFrame() {
+  frame = 0;
+  const now = Date.now();
+  const remaining = Math.max(0, end-now);
+  const second = Math.floor(remaining/1000);
+  const complete = remaining === 0;
+  if (second !== previousSecond || complete !== wasComplete) {
+    render(new Date(now));
+    previousSecond = second;
+    wasComplete = complete;
+  }
+  const fraction = String(remaining%1000).padStart(3, '0');
+  if (milliseconds.textContent !== fraction) milliseconds.textContent = fraction;
+
+  if (lightNeedsUpdate) drawLight();
+  if (remaining > 0 || lightNeedsUpdate) scheduleFrame();
 }
 function drawLight() {
-  frame = 0;
   const goal = visible ? intensity : 0;
   x += (tx-x)*.12; y += (ty-y)*.12;
   strength += (goal-strength)*.12;
@@ -185,7 +208,7 @@ function drawLight() {
       levels[i] = level;
     }
   });
-  if (strength !== goal || (strength && Math.hypot(tx-x,ty-y)>.2)) scheduleLight();
+  lightNeedsUpdate = strength !== goal || (strength > 0 && Math.hypot(tx-x,ty-y)>.2);
 }
 function fade() {
   visible = false;
@@ -210,7 +233,8 @@ window.livelyPropertyListener = function(name, val) {
     dates[name] = date;
     if (dates.startDate >= dates.graduationDate) return;
     start = dates.startDate; end = dates.graduationDate;
-    render();
+    previousSecond = undefined;
+    scheduleFrame();
   } else if (name === 'classLabel') {
     write('label',val);
     el('classMeta').hidden = !String(val).trim();
@@ -224,19 +248,15 @@ window.livelyPropertyListener = function(name, val) {
     scheduleLight();
   }
 };
-function tick() {
-  clearTimeout(tickTimer);
-  if (document.hidden) return;
-  render();
-  tickTimer = setTimeout(tick,1000-Date.now()%1000);
-}
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden && frame) {
+    cancelAnimationFrame(frame);
+    frame = 0;
+  }
   fade();
   if (!document.hidden) measure();
-  tick();
 });
 measure();
-tick();
 </script>
 </body>
 </html>
