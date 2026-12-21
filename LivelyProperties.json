@@ -1,0 +1,7 @@
+{
+  "startDate": { "type": "textbox", "text": "Start date (YYYY-MM-DD)", "value": "2026-08-17" },
+  "graduationDate": { "type": "textbox", "text": "Graduation date (YYYY-MM-DD)", "value": "2030-05-31" },
+  "classLabel": { "type": "textbox", "text": "Class label", "value": "CLASS OF 2030" },
+  "accentColor": { "type": "color", "text": "Accent color", "value": "#38e8ff" },
+  "spotlightIntensity": { "type": "slider", "text": "Spotlight intensity", "min": 0, "max": 200, "step": 1, "value": 100 }
+}

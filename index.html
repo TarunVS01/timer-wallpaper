@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Degree countdown</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --accent: #38e8ff;
+    --rgb: 56, 232, 255;
+    --mono: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; height: 100vh; overflow: hidden; padding-bottom: 60px;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 50% 43%, transparent 24%, rgba(0,0,0,.32)), #07090d;
+    color: #f8fafc; font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    font-variant-numeric: tabular-nums; user-select: none;
+  }
+  main {
+    position: relative; width: min(670px, 88vw, 108vh);
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+  }
+  #matrix { width: 100%; display: grid; grid-template-columns: repeat(26, 1fr); }
+  .cell { aspect-ratio: 1; display: grid; place-items: center; }
+  .dot {
+    position: relative; width: 43%; aspect-ratio: 1; border-radius: 50%;
+    background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.12);
+    transition: transform .18s ease;
+  }
+  .cell:hover .dot { transform: scale(1.35); }
+  .dot::after {
+    content: ''; position: absolute; inset: -1px; border-radius: inherit;
+    background: rgba(var(--rgb), .22); border: 1px solid rgba(var(--rgb), .68);
+    opacity: var(--light, 0);
+  }
+  .done { background: #eef2f6; box-shadow: 0 0 8px rgba(238,242,246,.25); }
+  .done::after { display: none; }
+  .current { background: var(--accent); }
+  .current::after {
+    box-shadow: 0 0 10px 2px rgba(var(--rgb), .65);
+    animation: breathe 3.8s ease-in-out infinite alternate;
+  }
+  @keyframes breathe { from { opacity: .32; } to { opacity: 1; } }
+  #beam {
+    position: fixed; pointer-events: none; top: -250px; left: -250px;
+    width: 500px; height: 500px; opacity: 0;
+    background: radial-gradient(closest-side, rgba(var(--rgb), .22), transparent);
+  }
+  #tip {
+    position: fixed; z-index: 2; pointer-events: none; white-space: nowrap;
+    transform: translate(-50%, -100%); padding: 7px 11px; border-radius: 99px;
+    border: 1px solid rgba(255,255,255,.14); background: rgba(17,21,27,.95);
+    color: #d4dce1; font: 10px var(--mono); letter-spacing: .1em;
+  }
+  h1 { margin: clamp(16px, 4.8vh, 50px) 0 0; font-size: clamp(1rem, 3vw, 1.95rem); font-weight: 350; letter-spacing: .024em; }
+  .sep { margin: 0 .38em; color: rgba(255,255,255,.26); }
+  .clock { margin: 12px 0 0; font: clamp(.7rem, 2vw, 1rem) var(--mono); }
+  .unit { color: rgba(255,255,255,.45); font-size: .78em; letter-spacing: .07em; }
+  footer {
+    margin-top: clamp(16px, 3.8vh, 40px); max-width: 100%; overflow-wrap: anywhere;
+    font: clamp(.55rem, 1.3vw, .75rem)/1.8 var(--mono); letter-spacing: .14em;
+    color: rgba(255,255,255,.38); text-transform: uppercase;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .current::after { animation: none; opacity: .7; }
+    .dot { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div id="beam" aria-hidden="true"></div>
+<main>
+  <div id="matrix" role="img" aria-label="Degree progress across eight semesters"></div>
+  <h1><span id="years">0</span> YEARS<span class="sep">•</span><span id="months">0</span> MONTHS<span class="sep">•</span><span id="days">0</span> DAYS</h1>
+  <p class="clock"><span id="hours">00</span> <span class="unit">HOURS</span><span class="sep">:</span><span id="minutes">00</span> <span class="unit">MINUTES</span><span class="sep">:</span><span id="seconds">00</span> <span class="unit">SECONDS</span></p>
+  <footer><span id="percent">0.0000</span>% COMPLETED<span class="sep">•</span>WEEK <span id="week">00</span> OF 208<span id="classMeta"><span class="sep">•</span><span id="label">CLASS OF 2030</span></span></footer>
+</main>
+<div id="tip" hidden></div>
+<script>
+'use strict';
+const el = id => document.getElementById(id);
+const matrix = el('matrix'), beam = el('beam'), tip = el('tip');
+const total = 208, pad = n => String(n).padStart(2, '0');
+const dots = Array.from({length: total}, (_, i) => {
+  const cell = document.createElement('div'), dot = document.createElement('span');
+  cell.className = 'cell';
+  cell.dataset.week = i;
+  dot.className = 'dot';
+  cell.append(dot);
+  matrix.append(cell);
+  return dot;
+});
+function parseDate(value) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(value)) return null;
+  const date = new Date(value + 'T00:00:00');
+  const [y,m,d] = value.split('-').map(Number);
+  return date.getFullYear() === y && date.getMonth() === m-1 && date.getDate() === d ? date : null;
+}
+const dates = {startDate: parseDate('2026-08-17'), graduationDate: parseDate('2030-05-31')};
+let start = dates.startDate, end = dates.graduationDate, previousWeek;
+// Advance whole local calendar months, clamping the day to the destination month.
+function addMonths(date, count) {
+  const result = new Date(date);
+  result.setDate(1);
+  result.setMonth(result.getMonth() + count + 1, 0);
+  result.setDate(Math.min(date.getDate(), result.getDate()));
+  return result;
+}
+function countdown(now, target) {
+  if (now >= target) return [0,0,0,0,0,0];
+  let months = (target.getFullYear()-now.getFullYear())*12 + target.getMonth()-now.getMonth();
+  if (addMonths(now, months) > target) months--;
+  const anchor = addMonths(now, months);
+  let days = 0, cursor = new Date(anchor);
+  for (;;) {
+    const next = new Date(anchor);
+    next.setDate(next.getDate() + days + 1);
+    if (next > target) break;
+    days++;
+    cursor = next;
+  }
+  const seconds = Math.floor((target-cursor)/1000);
+  return [Math.floor(months/12), months%12, days, Math.floor(seconds/3600), Math.floor(seconds/60)%60, seconds%60];
+}
+function write(id, value) {
+  const node = el(id), text = String(value);
+  if (node.textContent !== text) node.textContent = text;
+}
+function render() {
+  const now = new Date(Math.floor(Date.now()/1000)*1000);
+  const progress = Math.max(0, Math.min(1, (now-start)/(end-start)));
+  const done = Math.floor(progress*total);
+  const active = now < start ? -1 : done;
+  if (previousWeek !== active) {
+    dots.forEach((dot,i) => { dot.className = 'dot' + (i < done ? ' done' : i === active ? ' current' : ''); });
+    previousWeek = active;
+    scheduleLight();
+  }
+  write('percent', (100*progress).toFixed(4));
+  write('week', pad(Math.min(total,active+1)));
+  const parts = countdown(now, end);
+  ['years','months','days','hours','minutes','seconds'].forEach((id,i) => write(id,i < 3 ? parts[i] : pad(parts[i])));
+}
+matrix.addEventListener('mouseover', event => {
+  const cell = event.target.closest('.cell');
+  if (!cell || cell.contains(event.relatedTarget)) return;
+  const i = Number(cell.dataset.week), rect = cell.getBoundingClientRect();
+  tip.textContent = 'SEM ' + pad(Math.floor(i/26)+1) + ' • WEEK ' + pad(i%26+1);
+  tip.hidden = false;
+  const half = tip.offsetWidth/2 + 4;
+  tip.style.left = Math.max(half, Math.min(innerWidth-half, rect.left+rect.width/2)) + 'px';
+  tip.style.top = Math.max(tip.offsetHeight+4, rect.top-5) + 'px';
+});
+matrix.addEventListener('mouseleave', () => tip.hidden = true);
+let centers = [], x = 0, y = 0, tx = 0, ty = 0, visible = false, strength = 0, intensity = 1;
+let frame = 0, idleTimer, tickTimer;
+const levels = new Uint8Array(total);
+function measure() {
+  centers = dots.map(dot => {
+    const r = dot.parentElement.getBoundingClientRect();
+    return [r.left+r.width/2, r.top+r.height/2];
+  });
+  tip.hidden = true;
+  scheduleLight();
+}
+function scheduleLight() {
+  if (!frame && !document.hidden) frame = requestAnimationFrame(drawLight);
+}
+function drawLight() {
+  frame = 0;
+  const goal = visible ? intensity : 0;
+  x += (tx-x)*.12; y += (ty-y)*.12;
+  strength += (goal-strength)*.12;
+  if (Math.abs(goal-strength)<.002) strength = goal;
+  beam.style.opacity = strength/2;
+  beam.style.transform = 'translate3d('+x+'px,'+y+'px,0)';
+  centers.forEach(([cx,cy],i) => {
+    const proximity = strength && dots[i].className === 'dot' ? Math.max(0,1-Math.hypot(cx-x,cy-y)/160) : 0;
+    const level = Math.round(255*proximity*strength/2);
+    if (levels[i] !== level) {
+      dots[i].style.setProperty('--light',level/255);
+      levels[i] = level;
+    }
+  });
+  if (strength !== goal || (strength && Math.hypot(tx-x,ty-y)>.2)) scheduleLight();
+}
+function fade() {
+  visible = false;
+  clearTimeout(idleTimer);
+  scheduleLight();
+}
+window.addEventListener('mousemove', event => {
+  tx = event.clientX; ty = event.clientY;
+  if (!strength) { x = tx; y = ty; }
+  visible = true;
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(fade,5000);
+  scheduleLight();
+}, {passive:true});
+document.documentElement.addEventListener('mouseleave', fade);
+window.addEventListener('blur', fade);
+window.addEventListener('resize', measure);
+window.livelyPropertyListener = function(name, val) {
+  if (name === 'startDate' || name === 'graduationDate') {
+    const date = parseDate(String(val));
+    if (!date) return;
+    dates[name] = date;
+    if (dates.startDate >= dates.graduationDate) return;
+    start = dates.startDate; end = dates.graduationDate;
+    render();
+  } else if (name === 'classLabel') {
+    write('label',val);
+    el('classMeta').hidden = !String(val).trim();
+    measure();
+  } else if (name === 'accentColor' && /^#[0-9a-f]{6}$/i.test(val)) {
+    const style = document.documentElement.style;
+    style.setProperty('--accent', val);
+    style.setProperty('--rgb', val.slice(1).match(/../g).map(pair => parseInt(pair,16)).join(','));
+  } else if (name === 'spotlightIntensity' && Number.isFinite(Number(val))) {
+    intensity = Math.min(200,Math.max(0,Number(val)))/100;
+    scheduleLight();
+  }
+};
+function tick() {
+  clearTimeout(tickTimer);
+  if (document.hidden) return;
+  render();
+  tickTimer = setTimeout(tick,1000-Date.now()%1000);
+}
+document.addEventListener('visibilitychange', () => {
+  fade();
+  if (!document.hidden) measure();
+  tick();
+});
+measure();
+tick();
+</script>
+</body>
+</html>
