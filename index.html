@@ -5,6 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Degree countdown</title>
 <style>
+  @font-face {
+    font-family: Anurati;
+    src: url('./fonts/Anurati.otf') format('opentype'), url('./fonts/Anurati-Regular.otf') format('opentype'), url('./fonts/Anurati-Regular.ttf') format('truetype');
+    font-weight: 400;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: Quicksand;
+    src: url('./fonts/Quicksand.otf') format('opentype'), url('./fonts/Quicksand-Bold.ttf') format('truetype');
+    font-weight: 700;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: Quicksand;
+    src: url('./fonts/Quicksand-Regular.ttf') format('truetype');
+    font-weight: 400;
+    font-display: swap;
+  }
   :root {
     color-scheme: dark;
     --accent: #38e8ff;
@@ -36,7 +54,21 @@
   #semesterLabels span { color: white; opacity: .1; transition: opacity .2s ease, color .2s ease, text-shadow .2s ease; }
   #semesterLabels .active { opacity: .25; color: var(--accent); }
   #semesterLabels .hovered { opacity: .85; color: white; text-shadow: 0 0 6px rgba(255,255,255,.25); }
-  #topClock { position: fixed; top: 4vh; color: rgba(255,255,255,.45); font: .8rem var(--mono); letter-spacing: .12em; }
+  .calendar {
+    position: fixed; inset: clamp(8px, 3.8vh, 48px) 0 auto;
+    text-align: center; pointer-events: none;
+    font: 700 clamp(.72rem, 1.8vh, 1.12rem)/1.25 'Quicksand', 'Segoe UI', system-ui, sans-serif;
+  }
+  #weekday {
+    font: 400 min(6.8vw, 5.6vh, 4rem)/1.1 'Anurati', 'Century Gothic', sans-serif;
+    letter-spacing: .42em; padding-left: .42em; color: #fff;
+  }
+  #calendarDate { margin-top: .55em; letter-spacing: .14em; padding-left: .14em; }
+  #localTime { display: block; margin-top: .35em; font-size: .85em; font-variant-numeric: tabular-nums; }
+  @media (max-height: 650px) {
+    body { padding-top: 15vh; }
+    .calendar { top: 1vh; }
+  }
   .cell { aspect-ratio: 1; display: grid; place-items: center; }
   .dot {
     position: relative; width: 43%; aspect-ratio: 1; border-radius: 50%;
@@ -130,7 +162,11 @@
 <body>
 <div id="audioAura" aria-hidden="true"></div>
 <div id="beam" aria-hidden="true"></div>
-<time id="topClock" aria-label="Local time"></time>
+<header class="calendar" aria-label="Local date and time">
+  <div id="weekday"></div>
+  <div id="calendarDate"></div>
+  <time id="localTime"></time>
+</header>
 <main>
   <div id="matrix" class="milestones" role="img" aria-label="Degree progress across eight semesters">
     <div id="semesterLabels" aria-hidden="true"></div>
@@ -364,7 +400,12 @@ function updateFrame(time) {
   const now = Date.now();
   if (clockSecond !== Math.floor(now/1000)) {
     const local = new Date(now);
-    write('topClock', [local.getHours(),local.getMinutes(),local.getSeconds()].map(pad).join(':'));
+    write('weekday', weekdays[local.getDay()]);
+    write('calendarDate', pad(local.getDate()) + ' ' + monthsOfYear[local.getMonth()] + ', ' + local.getFullYear() + '.');
+    const hour = local.getHours();
+    const displayHour = use24HourClock ? pad(hour) : String(hour % 12 || 12);
+    const period = use24HourClock ? '' : (hour < 12 ? ' AM' : ' PM');
+    write('localTime', '- ' + displayHour + ':' + pad(local.getMinutes()) + period + ' -');
     clockSecond = Math.floor(now/1000);
   }
   const remaining = Math.max(0, end-now);
@@ -449,6 +490,10 @@ window.livelyPropertyListener = function(name, val) {
     scheduleFrame();
   } else if (name === 'audioSensitivity' && Number.isFinite(Number(val))) {
     audioSensitivity = Math.min(400, Math.max(50, Number(val)))/100;
+  } else if (name === 'use24HourClock') {
+    use24HourClock = val === true || val === 'true';
+    clockSecond = undefined;
+    scheduleFrame();
   } else if (name === 'showSemesterLabels') {
     el('semesterLabels').hidden = !(val === true || val === 'true');
   } else if (name === 'showMilestones') {
@@ -466,6 +511,9 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) measure();
 });
 let clockSecond, clockTimer;
+let use24HourClock = false;
+const weekdays = 'SUNDAY MONDAY TUESDAY WEDNESDAY THURSDAY FRIDAY SATURDAY'.split(' ');
+const monthsOfYear = 'JANUARY FEBRUARY MARCH APRIL MAY JUNE JULY AUGUST SEPTEMBER OCTOBER NOVEMBER DECEMBER'.split(' ');
 measure();
 </script>
 </body>
