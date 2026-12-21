@@ -9,6 +9,8 @@
     color-scheme: dark;
     --accent: #38e8ff;
     --rgb: 56, 232, 255;
+    --milestone: #fbbf24;
+    --milestone-rgb: 251, 191, 36;
     --mono: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
   }
   * { box-sizing: border-box; }
@@ -20,16 +22,18 @@
     font-variant-numeric: tabular-nums; user-select: none;
   }
   main {
+    --countdown-gap: clamp(16px, 4.8vh, 50px);
     position: relative; width: min(670px, 88vw, 108vh);
     display: flex; flex-direction: column; align-items: center; text-align: center;
   }
-  #matrix { width: 100%; display: grid; grid-template-columns: repeat(26, 1fr); }
+  #matrix { position: relative; width: 100%; display: grid; grid-template-columns: repeat(26, 1fr); }
   .cell { aspect-ratio: 1; display: grid; place-items: center; }
   .dot {
     position: relative; width: 43%; aspect-ratio: 1; border-radius: 50%;
     background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.12);
     transition: transform .18s ease;
   }
+  .current { transform: scale(var(--bass-scale, 1)); }
   .cell:hover .dot { transform: scale(1.35); }
   .dot::after {
     content: ''; position: absolute; inset: -1px; border-radius: inherit;
@@ -43,7 +47,39 @@
     box-shadow: 0 0 10px 2px rgba(var(--rgb), .65);
     animation: breathe 3.8s ease-in-out infinite alternate;
   }
+  .current::before {
+    content: ''; position: absolute; inset: 0; border-radius: inherit;
+    box-shadow: 0 0 8px 3px rgba(var(--pulse-rgb, var(--rgb)), .65);
+    transform: scale(var(--bass-scale, 1)); opacity: var(--bass-glow, 0);
+  }
+  .milestones [data-milestone] .dot {
+    --pulse-rgb: var(--milestone-rgb);
+    background: rgba(var(--milestone-rgb), .08); border-color: rgba(var(--milestone-rgb), .48);
+  }
+  .milestones [data-milestone] .dot::after {
+    background: rgba(var(--milestone-rgb), .26); border-color: rgba(var(--milestone-rgb), .95);
+  }
+  .milestones [data-milestone] .done {
+    background: var(--milestone); box-shadow: 0 0 10px rgba(var(--milestone-rgb), .4);
+  }
+  .milestones [data-milestone] .current { background: var(--accent); }
+  .milestones [data-milestone] .current::after {
+    background: transparent; box-shadow: 0 0 10px 2px rgba(var(--milestone-rgb), .65);
+  }
   @keyframes breathe { from { opacity: .32; } to { opacity: 1; } }
+  #equalizer {
+    position: absolute; top: calc(100% + var(--countdown-gap) / 2); left: 0; width: 100%;
+    height: min(22px, var(--countdown-gap)); transform: translateY(-50%);
+    display: flex; justify-content: space-around; align-items: center; pointer-events: none;
+    opacity: 0; mask-image: linear-gradient(to right, transparent, black 20%, black 80%, transparent);
+  }
+  #equalizer span {
+    width: 1px; height: 100%; border-radius: 1px; background: var(--accent); transform: scaleY(0);
+  }
+  #audioAura {
+    position: fixed; inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(ellipse 430px 270px at 50% 43%, rgba(var(--rgb), .11), transparent);
+  }
   #beam {
     position: fixed; pointer-events: none; top: -250px; left: -250px;
     width: 500px; height: 500px; opacity: 0;
@@ -51,11 +87,13 @@
   }
   #tip {
     position: fixed; z-index: 2; pointer-events: none; white-space: nowrap;
+    max-width: calc(100vw - 8px); overflow: hidden; text-overflow: ellipsis;
     transform: translate(-50%, -100%); padding: 7px 11px; border-radius: 99px;
     border: 1px solid rgba(255,255,255,.14); background: rgba(17,21,27,.95);
     color: #d4dce1; font: 10px var(--mono); letter-spacing: .1em;
   }
-  h1 { margin: clamp(16px, 4.8vh, 50px) 0 0; font-size: clamp(1rem, 3vw, 1.95rem); font-weight: 350; letter-spacing: .024em; }
+  #tip.milestone { border-color: rgba(var(--milestone-rgb), .45); color: var(--milestone); }
+  h1 { margin: var(--countdown-gap) 0 0; font-size: clamp(1rem, 3vw, 1.95rem); font-weight: 350; letter-spacing: .024em; }
   .sep { margin: 0 .38em; color: rgba(255,255,255,.26); }
   .clock { margin: 12px 0 0; font: clamp(.7rem, 2vw, 1rem) var(--mono); }
   #milliseconds { display: inline-block; min-width: 3ch; font-variant-numeric: tabular-nums; }
@@ -73,9 +111,12 @@
 </style>
 </head>
 <body>
+<div id="audioAura" aria-hidden="true"></div>
 <div id="beam" aria-hidden="true"></div>
 <main>
-  <div id="matrix" role="img" aria-label="Degree progress across eight semesters"></div>
+  <div id="matrix" class="milestones" role="img" aria-label="Degree progress across eight semesters">
+    <div id="equalizer" aria-hidden="true"></div>
+  </div>
   <h1><span id="years">0</span> YEARS<span class="sep">•</span><span id="months">0</span> MONTHS<span class="sep">•</span><span id="days">0</span> DAYS</h1>
   <p class="clock"><span id="hours">00</span> <span class="unit">HOURS</span><span class="sep">:</span><span id="minutes">00</span> <span class="unit">MINUTES</span><span class="sep">:</span><span id="seconds">00</span><span class="fraction">.<span id="milliseconds">000</span></span> <span class="unit">SECONDS</span></p>
   <footer><span id="percent">0.0000</span>% COMPLETED<span class="sep">•</span>WEEK <span id="week">00</span> OF 208<span id="classMeta"><span class="sep">•</span><span id="label">CLASS OF 2030</span></span></footer>
@@ -91,11 +132,16 @@ const dots = Array.from({length: total}, (_, i) => {
   const cell = document.createElement('div'), dot = document.createElement('span');
   cell.className = 'cell';
   cell.dataset.week = i;
+  if ((i+1)%26 === 0) cell.dataset.milestone = '';
   dot.className = 'dot';
   cell.append(dot);
   matrix.append(cell);
   return dot;
 });
+let showMilestones = true;
+let hoveredCell = null;
+let currentDot = null;
+let classLabel = 'CLASS OF 2030';
 function parseDate(value) {
   if (!/^\d{4}-\d\d-\d\d$/.test(value)) return null;
   const date = new Date(value + 'T00:00:00');
@@ -137,7 +183,12 @@ function render(now) {
   const done = Math.floor(progress*total);
   const active = now < start ? -1 : done;
   if (previousWeek !== active) {
+    if (currentDot) {
+      currentDot.style.removeProperty('--bass-scale');
+      currentDot.style.removeProperty('--bass-glow');
+    }
     dots.forEach((dot,i) => { dot.className = 'dot' + (i < done ? ' done' : i === active ? ' current' : ''); });
+    currentDot = dots[active] || null;
     previousWeek = active;
     lightNeedsUpdate = true;
   }
@@ -149,24 +200,100 @@ function render(now) {
 matrix.addEventListener('mouseover', event => {
   const cell = event.target.closest('.cell');
   if (!cell || cell.contains(event.relatedTarget)) return;
-  const i = Number(cell.dataset.week), rect = cell.getBoundingClientRect();
-  tip.textContent = 'SEM ' + pad(Math.floor(i/26)+1) + ' • WEEK ' + pad(i%26+1);
+  hoveredCell = cell;
+  updateTooltip();
+});
+function updateTooltip() {
+  if (!hoveredCell) return;
+  const week = Number(hoveredCell.dataset.week)+1;
+  const semester = pad(Math.ceil(week/26));
+  const milestone = showMilestones && week%26 === 0;
+  let text = 'SEM ' + semester + ' • WEEK ' + pad((week-1)%26+1);
+  if (milestone) {
+    if (week === total) text = classLabel.trim() ? 'GRADUATION • ' + classLabel : 'GRADUATION';
+    else if (week === 104) text = 'HALFWAY POINT • 50% (SEM 04 END)';
+    else text = 'MILESTONE • END OF SEM ' + semester;
+  }
+  tip.classList.toggle('milestone', milestone);
+  tip.textContent = text;
   tip.hidden = false;
+  const rect = hoveredCell.getBoundingClientRect();
   const half = tip.offsetWidth/2 + 4;
   tip.style.left = Math.max(half, Math.min(innerWidth-half, rect.left+rect.width/2)) + 'px';
   tip.style.top = Math.max(tip.offsetHeight+4, rect.top-5) + 'px';
+}
+matrix.addEventListener('mouseleave', () => {
+  hoveredCell = null;
+  tip.hidden = true;
 });
-matrix.addEventListener('mouseleave', () => tip.hidden = true);
 let centers = [], x = 0, y = 0, tx = 0, ty = 0, visible = false, strength = 0, intensity = 1;
 let frame = 0, idleTimer, lightNeedsUpdate = false;
 let previousSecond, wasComplete;
 const levels = new Uint8Array(total);
+const equalizer = el('equalizer'), audioAura = el('audioAura');
+const bars = Array.from({length: 32}, () => {
+  const bar = document.createElement('span');
+  equalizer.append(bar);
+  return bar;
+});
+const bandTargets = new Float32Array(bars.length), bandLevels = new Float32Array(bars.length);
+let audioReactive = true, audioSensitivity = 1;
+let lastAudible = -Infinity, lastPacket = -Infinity, lastAudioFrame;
+let bassTarget = 0, bassLevel = 0, audioOpacity = 0;
+
+window.livelyAudioListener = function(audioArray) {
+  if (!audioReactive || document.hidden || audioArray?.length !== 128) return;
+  let energy = 0, bass = 0;
+  for (let i = 0; i < 64; i++) {
+    const left = Math.min(4, Math.max(0, Number(audioArray[i]) || 0));
+    const right = Math.min(4, Math.max(0, Number(audioArray[i+64]) || 0));
+    const band = (left+right)/2;
+    energy += band;
+    if (i <= 10) bass += band;
+    if (i%2 === 0) bandTargets[i>>1] = band/2;
+    else bandTargets[i>>1] += band/2;
+  }
+  lastPacket = performance.now();
+  if (energy/64 >= .01) lastAudible = lastPacket;
+  bassTarget = bass/11;
+  if (lastPacket-lastAudible < 1500 || audioOpacity > 0) scheduleFrame();
+};
+
+function smoothAudio(level, target, elapsed) {
+  const timeConstant = target > level ? 42 : 190;
+  const next = target + (level-target)*Math.exp(-elapsed/timeConstant);
+  return Math.abs(next-target) < .002 ? target : next;
+}
+function drawAudio(time) {
+  const audible = audioReactive && time-lastAudible < 1500;
+  if (!audible && audioOpacity === 0) return false;
+  const elapsed = Math.min(64, time-(lastAudioFrame ?? time-16));
+  lastAudioFrame = time;
+  const fresh = audible && time-lastPacket < 180;
+  const gain = fresh ? audioSensitivity : 0;
+  bassLevel = smoothAudio(bassLevel, Math.min(1, bassTarget*gain), elapsed);
+  audioOpacity = smoothAudio(audioOpacity, audible ? .45 + .3*bassLevel : 0, elapsed);
+  if (audioOpacity === 0) bassLevel = 0;
+  equalizer.style.opacity = audioOpacity;
+  audioAura.style.opacity = bassLevel*.65;
+  if (currentDot) {
+    currentDot.style.setProperty('--bass-scale', 1 + .35*bassLevel);
+    currentDot.style.setProperty('--bass-glow', bassLevel);
+  }
+  bars.forEach((bar,i) => {
+    const target = Math.min(1, Math.sqrt(bandTargets[i]*gain));
+    bandLevels[i] = audioOpacity > 0 ? smoothAudio(bandLevels[i], target, elapsed) : 0;
+    bar.style.transform = 'scaleY(' + bandLevels[i] + ')';
+  });
+  if (!audible && audioOpacity === 0) lastAudioFrame = undefined;
+  return audible || audioOpacity > 0;
+}
 function measure() {
   centers = dots.map(dot => {
     const r = dot.parentElement.getBoundingClientRect();
     return [r.left+r.width/2, r.top+r.height/2];
   });
-  tip.hidden = true;
+  updateTooltip();
   scheduleLight();
 }
 function scheduleFrame() {
@@ -176,7 +303,7 @@ function scheduleLight() {
   lightNeedsUpdate = true;
   scheduleFrame();
 }
-function updateFrame() {
+function updateFrame(time) {
   frame = 0;
   const now = Date.now();
   const remaining = Math.max(0, end-now);
@@ -191,7 +318,8 @@ function updateFrame() {
   if (milliseconds.textContent !== fraction) milliseconds.textContent = fraction;
 
   if (lightNeedsUpdate) drawLight();
-  if (remaining > 0 || lightNeedsUpdate) scheduleFrame();
+  const audioActive = drawAudio(time);
+  if (remaining > 0 || lightNeedsUpdate || audioActive) scheduleFrame();
 }
 function drawLight() {
   const goal = visible ? intensity : 0;
@@ -236,16 +364,29 @@ window.livelyPropertyListener = function(name, val) {
     previousSecond = undefined;
     scheduleFrame();
   } else if (name === 'classLabel') {
-    write('label',val);
-    el('classMeta').hidden = !String(val).trim();
+    classLabel = String(val);
+    write('label',classLabel);
+    el('classMeta').hidden = !classLabel.trim();
     measure();
-  } else if (name === 'accentColor' && /^#[0-9a-f]{6}$/i.test(val)) {
+  } else if ((name === 'accentColor' || name === 'milestoneColor') && /^#[0-9a-f]{6}$/i.test(val)) {
     const style = document.documentElement.style;
-    style.setProperty('--accent', val);
-    style.setProperty('--rgb', val.slice(1).match(/../g).map(pair => parseInt(pair,16)).join(','));
+    const milestone = name === 'milestoneColor';
+    style.setProperty(milestone ? '--milestone' : '--accent', val);
+    style.setProperty(milestone ? '--milestone-rgb' : '--rgb',
+      val.slice(1).match(/../g).map(pair => parseInt(pair,16)).join(','));
   } else if (name === 'spotlightIntensity' && Number.isFinite(Number(val))) {
     intensity = Math.min(200,Math.max(0,Number(val)))/100;
     scheduleLight();
+  } else if (name === 'audioReactive') {
+    audioReactive = val === true || val === 'true';
+    if (!audioReactive) lastAudible = -Infinity;
+    scheduleFrame();
+  } else if (name === 'audioSensitivity' && Number.isFinite(Number(val))) {
+    audioSensitivity = Math.min(200, Math.max(50, Number(val)))/100;
+  } else if (name === 'showMilestones') {
+    showMilestones = val === true || val === 'true';
+    matrix.classList.toggle('milestones', showMilestones);
+    updateTooltip();
   }
 };
 document.addEventListener('visibilitychange', () => {

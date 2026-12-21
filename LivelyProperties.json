@@ -3,5 +3,9 @@
   "graduationDate": { "type": "textbox", "text": "Graduation date (YYYY-MM-DD)", "value": "2030-05-31" },
   "classLabel": { "type": "textbox", "text": "Class label", "value": "CLASS OF 2030" },
   "accentColor": { "type": "color", "text": "Accent color", "value": "#38e8ff" },
-  "spotlightIntensity": { "type": "slider", "text": "Spotlight intensity", "min": 0, "max": 200, "step": 1, "value": 100 }
+  "spotlightIntensity": { "type": "slider", "text": "Spotlight intensity", "min": 0, "max": 200, "step": 1, "value": 100 },
+  "audioReactive": { "type": "checkbox", "text": "Music-reactive effects", "value": true },
+  "audioSensitivity": { "type": "slider", "text": "Audio sensitivity", "min": 50, "max": 200, "step": 1, "value": 100 },
+  "showMilestones": { "type": "checkbox", "text": "Highlight milestones", "value": true },
+  "milestoneColor": { "type": "color", "text": "Milestone color", "value": "#fbbf24" }
 }
