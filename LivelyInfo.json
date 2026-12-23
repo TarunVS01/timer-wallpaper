@@ -1,0 +1,14 @@
+{
+  "AppVersion": "1.0.0.0",
+  "Title": "Graduation Countdown",
+  "Thumbnail": "",
+  "Preview": "",
+  "Desc": "Minimal 208-week college graduation dot-matrix countdown with cursor spotlight, audio equalizer, and Now Playing ticker.",
+  "Author": "Tarun",
+  "License": "",
+  "Contact": "",
+  "Type": 1,
+  "FileName": "index.html",
+  "Arguments": "--audio --system-nowplaying",
+  "IsAbsolutePath": false
+}

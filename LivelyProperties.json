@@ -8,6 +8,7 @@
   "audioReactive": { "type": "checkbox", "text": "Music-reactive effects", "value": true },
   "audioSensitivity": { "type": "slider", "text": "Audio sensitivity", "min": 50, "max": 400, "step": 1, "value": 180 },
   "showSemesterLabels": { "type": "checkbox", "text": "Show semester labels", "value": true },
+  "showNowPlaying": { "type": "checkbox", "text": "Show now playing", "value": true },
   "showMilestones": { "type": "checkbox", "text": "Highlight milestones", "value": true },
   "milestoneColor": { "type": "color", "text": "Milestone color", "value": "#fbbf24" }
 }

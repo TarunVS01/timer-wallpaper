@@ -153,7 +153,20 @@
     font: clamp(.55rem, 1.3vw, .75rem)/1.8 var(--mono); letter-spacing: .14em;
     color: rgba(255,255,255,.38); text-transform: uppercase;
   }
+  #nowPlaying {
+    position: absolute; top: calc(100% + clamp(8px, 1.8vh, 20px)); left: 50%;
+    transform: translateX(-50%); width: min(520px, 92vw); pointer-events: none;
+    display: grid; font: .72rem/1.5 var(--mono); letter-spacing: .14em;
+    text-transform: uppercase; color: rgba(248,250,252,.55);
+  }
+  #nowPlaying span {
+    grid-area: 1 / 1; min-width: 0; overflow: hidden; white-space: nowrap;
+    text-overflow: ellipsis; opacity: 0; transition: opacity .35s ease;
+  }
+  #nowPlaying span::before { content: '♪ '; color: var(--accent); }
+  #nowPlaying .visible { opacity: 1; }
   @media (prefers-reduced-motion: reduce) {
+    #nowPlaying span { transition: none; }
     .current::after { animation: none; opacity: .7; }
     .dot { transition: none; }
   }
@@ -175,6 +188,7 @@
   <h1><span id="years">0</span> YEARS<span class="sep">•</span><span id="months">0</span> MONTHS<span class="sep">•</span><span id="days">0</span> DAYS</h1>
   <p class="clock"><span id="hours">00</span> <span class="unit">HOURS</span><span class="sep">:</span><span id="minutes">00</span> <span class="unit">MINUTES</span><span class="sep">:</span><span id="seconds">00</span><span class="fraction">.<span id="milliseconds">000</span></span> <span class="unit">SECONDS</span></p>
   <footer><span id="percent">0.0000</span>% COMPLETED<span class="sep">•</span>WEEK <span id="week">00</span> OF 208<span id="classMeta"><span class="sep">•</span><span id="label">CLASS OF 2030</span></span></footer>
+  <div id="nowPlaying" aria-label="Now playing"><span></span><span></span></div>
 </main>
 <div id="tip" hidden></div>
 <script>
@@ -460,6 +474,40 @@ window.addEventListener('mousemove', event => {
 document.documentElement.addEventListener('mouseleave', fade);
 window.addEventListener('blur', fade);
 window.addEventListener('resize', measure);
+const trackLines = el('nowPlaying').children;
+let showNowPlaying = true;
+let trackText = '';
+let activeLine = 0;
+
+function updateTicker() {
+  const current = trackLines[activeLine];
+  const visible = showNowPlaying && trackText !== '';
+  if (visible && current.textContent !== trackText) {
+    current.classList.remove('visible');
+    current.setAttribute('aria-hidden', 'true');
+    activeLine = 1 - activeLine;
+    trackLines[activeLine].textContent = trackText;
+  }
+  trackLines[activeLine].classList.toggle('visible', visible);
+  trackLines[activeLine].setAttribute('aria-hidden', String(!visible));
+}
+
+window.livelyCurrentTrack = function(data) {
+  let track = data;
+  if (typeof data === 'string') {
+    try {
+      track = data.trim() ? JSON.parse(data) : null;
+    } catch {
+      track = null;
+    }
+  }
+  const title = typeof track?.Title === 'string' ? track.Title.trim() : '';
+  const artist = typeof track?.Artist === 'string' ? track.Artist.trim() : '';
+  const paused = track?.IsPaused === true || track?.IsPlaying === false;
+  trackText = title && !paused ? [title, artist].filter(Boolean).join(' — ') : '';
+  updateTicker();
+};
+
 window.livelyPropertyListener = function(name, val) {
   if (name === 'startDate' || name === 'graduationDate') {
     const date = parseDate(String(val));
@@ -494,6 +542,9 @@ window.livelyPropertyListener = function(name, val) {
     use24HourClock = val === true || val === 'true';
     clockSecond = undefined;
     scheduleFrame();
+  } else if (name === 'showNowPlaying') {
+    showNowPlaying = val === true || val === 'true';
+    updateTicker();
   } else if (name === 'showSemesterLabels') {
     el('semesterLabels').hidden = !(val === true || val === 'true');
   } else if (name === 'showMilestones') {
