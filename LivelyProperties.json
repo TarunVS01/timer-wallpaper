@@ -1,4 +1,6 @@
 {
+  "showCornerBrackets": { "type": "checkbox", "text": "Show corner brackets", "value": true },
+  "clickSonar": { "type": "checkbox", "text": "Click sonar", "value": true },
   "focusMinutes": { "type": "slider", "text": "Focus duration (minutes)", "min": 5, "max": 90, "step": 1, "value": 25 },
   "autoStartFocus": { "type": "checkbox", "text": "Auto-start focus sessions", "value": true },
   "use24HourClock": { "type": "checkbox", "text": "Use 24-hour clock", "value": false },

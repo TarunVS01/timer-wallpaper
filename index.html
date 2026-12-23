@@ -183,6 +183,26 @@
     position: fixed; inset: 0; pointer-events: none; opacity: 0;
     background: radial-gradient(ellipse 430px 270px at 50% 43%, rgba(var(--rgb), .11), transparent);
   }
+  #corners {
+    position: fixed; inset: 28px 28px 68px; pointer-events: none; z-index: 1;
+  }
+  #corners i {
+    position: absolute; width: 22px; height: 22px; border: solid rgba(255,255,255,.10);
+  }
+  #corners i:nth-child(1) { top: 0; left: 0; border-width: 1px 0 0 1px; }
+  #corners i:nth-child(2) { top: 0; right: 0; border-width: 1px 1px 0 0; }
+  #corners i:nth-child(3) { bottom: 0; left: 0; border-width: 0 0 1px 1px; }
+  #corners i:nth-child(4) { bottom: 0; right: 0; border-width: 0 1px 1px 0; }
+  .sonar {
+    position: fixed; pointer-events: none; transform: translate(-50%, -50%);
+    border: 1.5px solid var(--accent); border-radius: 50%; opacity: 0;
+    box-shadow: 0 0 10px rgba(var(--rgb), .45), inset 0 0 6px rgba(var(--rgb), .22);
+  }
+  .dot.rippling {
+    scale: var(--sonar-scale);
+    filter: brightness(calc(1 + .65 * var(--sonar-glow)))
+            drop-shadow(0 0 5px rgba(var(--rgb), var(--sonar-glow)));
+  }
   #beam {
     position: fixed; pointer-events: none; top: -250px; left: -250px;
     width: 500px; height: 500px; opacity: 0;
@@ -229,6 +249,7 @@
 <body>
 <div id="audioAura" aria-hidden="true"></div>
 <div id="beam" aria-hidden="true"></div>
+<div id="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <header class="calendar" aria-label="Local date and time">
   <div id="weekday"></div>
   <div id="calendarDate"></div>
@@ -461,12 +482,78 @@ function drawAudio(time) {
   if (!audible && audioOpacity === 0) lastAudioFrame = undefined;
   return audible || audioOpacity > 0;
 }
+let clickSonar = true;
+const sonarWaves = [];
+const rippleLevels = new Uint8Array(dots.length);
+
+function cacheDistances(wave) {
+  wave.distances = centers.map(([cx, cy]) => Math.hypot(cx - wave.x, cy - wave.y));
+}
+
+window.addEventListener('click', event => {
+  if (!clickSonar || event.button !== 0 || event.target.closest('button, a, input, select, textarea, [role="button"]')) return;
+  if (sonarWaves.length === 4) sonarWaves.shift().ring.remove();
+  const ring = document.createElement('div');
+  ring.className = 'sonar';
+  ring.setAttribute('aria-hidden', 'true');
+  ring.style.left = event.clientX + 'px';
+  ring.style.top = event.clientY + 'px';
+  document.body.insertBefore(ring, el('corners'));
+  const wave = { ring, x: event.clientX, y: event.clientY, start: performance.now() };
+  cacheDistances(wave);
+  sonarWaves.push(wave);
+  scheduleFrame();
+});
+
+function updateRipples() {
+  dots.forEach((dot, i) => {
+    let peak = 0;
+    for (const wave of sonarWaves) {
+      const offset = Math.abs(wave.distances[i] - wave.radius);
+      if (offset < 24) {
+        const intensity = .5 + .5 * Math.cos(Math.PI * offset / 24);
+        peak = Math.max(peak, intensity * wave.fade);
+      }
+    }
+    const level = Math.round(peak * 255);
+    if (level === rippleLevels[i]) return;
+    rippleLevels[i] = level;
+    dot.classList.toggle('rippling', level > 0);
+    if (level) {
+      dot.style.setProperty('--sonar-scale', 1 + .22 * peak);
+      dot.style.setProperty('--sonar-glow', peak);
+    } else {
+      dot.style.removeProperty('--sonar-scale');
+      dot.style.removeProperty('--sonar-glow');
+    }
+  });
+}
+
+function drawSonar(time) {
+  for (let i = sonarWaves.length - 1; i >= 0; i--) {
+    const wave = sonarWaves[i];
+    const progress = Math.max(0, (time - wave.start) / 1100);
+    if (!clickSonar || progress >= 1) {
+      wave.ring.remove();
+      sonarWaves.splice(i, 1);
+      continue;
+    }
+    wave.radius = 650 * progress * (2 - progress);
+    wave.fade = Math.min(1, (1 - progress) * 6);
+    const diameter = 2 * wave.radius + 'px';
+    wave.ring.style.width = diameter;
+    wave.ring.style.height = diameter;
+    wave.ring.style.opacity = .55 * (1 - progress);
+  }
+  updateRipples();
+}
 function measure() {
   sizeWave();
   centers = dots.map(dot => {
     const r = dot.parentElement.getBoundingClientRect();
     return [r.left+r.width/2, r.top+r.height/2];
   });
+  sonarWaves.forEach(cacheDistances);
   updateTooltip();
   scheduleLight();
 }
@@ -567,9 +654,10 @@ function updateFrame(time) {
   const fraction = String(remaining%1000).padStart(3, '0');
   if (milliseconds.textContent !== fraction) milliseconds.textContent = fraction;
 
+  if (sonarWaves.length) drawSonar(time);
   if (lightNeedsUpdate) drawLight();
   const audioActive = drawAudio(time);
-  if (remaining > 0 || focusDeadline !== null || lightNeedsUpdate || audioActive) scheduleFrame();
+  if (remaining > 0 || focusDeadline !== null || sonarWaves.length || lightNeedsUpdate || audioActive) scheduleFrame();
   else {
     clearTimeout(clockTimer);
     clockTimer = setTimeout(scheduleFrame, 1000-now%1000);
@@ -672,6 +760,11 @@ window.livelyPropertyListener = function(name, val) {
     scheduleFrame();
   } else if (name === 'audioSensitivity' && Number.isFinite(Number(val))) {
     audioSensitivity = Math.min(400, Math.max(50, Number(val)))/100;
+  } else if (name === 'showCornerBrackets') {
+    el('corners').hidden = !(val === true || val === 'true');
+  } else if (name === 'clickSonar') {
+    clickSonar = val === true || val === 'true';
+    if (!clickSonar && sonarWaves.length) drawSonar(performance.now());
   } else if (name === 'focusMinutes' && Number.isFinite(Number(val))) {
     const idle = focusDeadline === null && focusLeft === sessionLength;
     focusMinutes = Math.min(90, Math.max(5, Math.round(Number(val))));
