@@ -27,6 +27,10 @@
     color-scheme: dark;
     --accent: #38e8ff;
     --rgb: 56, 232, 255;
+    --music-rgb: var(--rgb);
+    --music-tint-rgb: var(--rgb);
+    --music-accent: rgb(var(--music-rgb));
+    --music-accent-tint: rgb(var(--music-tint-rgb));
     --milestone: #fbbf24;
     --milestone-rgb: 251, 191, 36;
     --mono: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
@@ -109,34 +113,35 @@
   }
   .cell { aspect-ratio: 1; display: grid; place-items: center; }
   .dot {
+    --pulse-rgb: var(--music-tint-rgb);
     position: relative; width: 43%; aspect-ratio: 1; border-radius: 50%;
     background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.12);
     transition: transform .18s ease;
   }
   .current {
     transform: scale(var(--bass-scale, 1));
-    box-shadow: 0 0 calc(8px + var(--bass-glow, 0) * 18px) rgba(var(--pulse-rgb, var(--rgb)), calc(.35 + var(--bass-glow, 0) * .4));
+    box-shadow: 0 0 calc(8px + var(--bass-glow, 0) * 18px) rgba(var(--pulse-rgb), calc(.35 + var(--bass-glow, 0) * .4));
   }
   .cell:hover .dot { transform: scale(1.35); }
   .dot::after {
     content: ''; position: absolute; inset: -1px; border-radius: inherit;
-    background: rgba(var(--rgb), .22); border: 1px solid rgba(var(--rgb), .68);
+    background: rgba(var(--pulse-rgb), .22); border: 1px solid rgba(var(--pulse-rgb), .68);
     opacity: var(--light, 0);
   }
   .done { background: #eef2f6; box-shadow: 0 0 8px rgba(238,242,246,.25); }
   .done::after { display: none; }
-  .current { background: var(--accent); }
+  .current { background: var(--music-accent-tint); }
   .current::after {
-    box-shadow: 0 0 10px 2px rgba(var(--rgb), .65);
+    box-shadow: 0 0 10px 2px rgba(var(--pulse-rgb), .65);
     animation: breathe 3.8s ease-in-out infinite alternate;
   }
   .current::before {
     content: ''; position: absolute; inset: 0; border-radius: inherit;
-    box-shadow: 0 0 8px 3px rgba(var(--pulse-rgb, var(--rgb)), .65);
+    box-shadow: 0 0 8px 3px rgba(var(--pulse-rgb), .65);
     transform: scale(var(--bass-scale, 1)); opacity: var(--bass-glow, 0);
   }
   .current .ring {
-    position: absolute; inset: -2px; border: 1px solid rgba(var(--pulse-rgb, var(--rgb)), .7);
+    position: absolute; inset: -2px; border: 1px solid rgba(var(--pulse-rgb), .7);
     border-radius: 50%; pointer-events: none; animation: ring 650ms ease-out forwards;
   }
   @keyframes ring {
@@ -176,12 +181,22 @@
   @keyframes breathe { from { opacity: .32; } to { opacity: 1; } }
   #equalizer {
     position: absolute; top: calc(100% + 8px); left: 0; width: 100%; height: 36px;
-    pointer-events: none; opacity: 0; filter: drop-shadow(0 0 5px rgba(var(--rgb), .45));
+    pointer-events: none; opacity: 0; filter: drop-shadow(0 0 5px rgba(var(--music-rgb), .45));
     mask-image: linear-gradient(to right, transparent, black 20%, black 80%, transparent);
   }
   #audioAura {
     position: fixed; inset: 0; pointer-events: none; opacity: 0;
-    background: radial-gradient(ellipse 430px 270px at 50% 43%, rgba(var(--rgb), .11), transparent);
+    background:
+      radial-gradient(ellipse 430px 270px at 46% 43%, rgba(var(--music-rgb), .11), transparent),
+      radial-gradient(ellipse 360px 240px at 62% 53%, rgba(var(--music-secondary, 59,130,246), .055), transparent);
+    animation: driftAura 24s ease-in-out infinite alternate;
+  }
+  @keyframes driftAura {
+    from { transform: translate(-3%, 1%); }
+    to { transform: translate(3%, -2%); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #audioAura { animation: none; }
   }
   #corners {
     position: fixed; inset: 28px 28px 68px; pointer-events: none; z-index: 1;
@@ -195,18 +210,18 @@
   #corners i:nth-child(4) { bottom: 0; right: 0; border-width: 0 1px 1px 0; }
   .sonar {
     position: fixed; pointer-events: none; transform: translate(-50%, -50%);
-    border: 1.5px solid var(--accent); border-radius: 50%; opacity: 0;
-    box-shadow: 0 0 10px rgba(var(--rgb), .45), inset 0 0 6px rgba(var(--rgb), .22);
+    border: 1.5px solid var(--music-accent-tint); border-radius: 50%; opacity: 0;
+    box-shadow: 0 0 10px rgba(var(--music-tint-rgb), .45), inset 0 0 6px rgba(var(--music-tint-rgb), .22);
   }
   .dot.rippling {
     scale: var(--sonar-scale);
     filter: brightness(calc(1 + .65 * var(--sonar-glow)))
-            drop-shadow(0 0 5px rgba(var(--rgb), var(--sonar-glow)));
+            drop-shadow(0 0 5px rgba(var(--pulse-rgb), var(--sonar-glow)));
   }
   #beam {
     position: fixed; pointer-events: none; top: -250px; left: -250px;
     width: 500px; height: 500px; opacity: 0;
-    background: radial-gradient(closest-side, rgba(var(--rgb), .22), transparent);
+    background: radial-gradient(closest-side, rgba(var(--music-tint-rgb), .22), transparent);
   }
   #tip {
     position: fixed; z-index: 2; pointer-events: none; white-space: nowrap;
@@ -237,7 +252,7 @@
     grid-area: 1 / 1; min-width: 0; overflow: hidden; white-space: nowrap;
     text-overflow: ellipsis; opacity: 0; transition: opacity .35s ease;
   }
-  #nowPlaying span::before { content: '♪ '; color: var(--accent); }
+  #nowPlaying span::before { content: '♪ '; color: var(--music-accent); }
   #nowPlaying .visible { opacity: 1; }
   @media (prefers-reduced-motion: reduce) {
     #nowPlaying span { transition: none; }
@@ -400,16 +415,19 @@ const levels = new Uint8Array(total);
 const equalizer = el('equalizer'), audioAura = el('audioAura');
 const wave = equalizer.getContext('2d');
 const bandTargets = new Float32Array(32), bandLevels = new Float32Array(32);
-let waveWidth, waveGradient, accent = '#38e8ff';
+let waveWidth, waveGradient;
 function sizeWave() {
   waveWidth = equalizer.getBoundingClientRect().width;
   const ratio = window.devicePixelRatio || 1;
   equalizer.width = Math.max(1, Math.round(waveWidth*ratio));
   equalizer.height = Math.round(36*ratio);
   wave.setTransform(ratio,0,0,ratio,0,0);
+  updateGradient();
+}
+function updateGradient() {
   waveGradient = wave.createLinearGradient(0,0,waveWidth,36);
-  waveGradient.addColorStop(0,accent);
-  waveGradient.addColorStop(1,'#3b82f6');
+  waveGradient.addColorStop(0,'rgb(' + palette.slice(0,3).join(',') + ')');
+  waveGradient.addColorStop(1,'rgb(' + palette.slice(3,6).join(',') + ')');
 }
 let audioReactive = true, audioSensitivity = 1;
 let lastAudible = -Infinity, lastPacket = -Infinity, lastAudioFrame;
@@ -417,7 +435,7 @@ let bassTarget = 0, bassLevel = 0, audioOpacity = 0, previousBass = 0;
 let lastKick = -Infinity;
 
 window.livelyAudioListener = function(audioArray) {
-  if (!audioReactive || document.hidden || audioArray?.length !== 128) return;
+  if (document.hidden || audioArray?.length !== 128 || (!audioReactive && !albumColorSync)) return;
   let energy = 0, bass = 0;
   bandTargets.fill(0);
   for (let i = 0; i < 64; i++) {
@@ -656,8 +674,9 @@ function updateFrame(time) {
 
   if (sonarWaves.length) drawSonar(time);
   if (lightNeedsUpdate) drawLight();
+  const blending = updatePalette(time);
   const audioActive = drawAudio(time);
-  if (remaining > 0 || focusDeadline !== null || sonarWaves.length || lightNeedsUpdate || audioActive) scheduleFrame();
+  if (remaining > 0 || focusDeadline !== null || sonarWaves.length || lightNeedsUpdate || audioActive || blending) scheduleFrame();
   else {
     clearTimeout(clockTimer);
     clockTimer = setTimeout(scheduleFrame, 1000-now%1000);
@@ -714,6 +733,108 @@ function updateTicker() {
   trackLines[activeLine].setAttribute('aria-hidden', String(!visible));
 }
 
+// Group similar hues so a vivid area outweighs scattered single pixels.
+function sampleCover(image) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 24;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(image, 0, 0, 24, 24);
+  const pixels = ctx.getImageData(0, 0, 24, 24).data;
+  const bins = Array.from({length: 24}, () => ({weight: 0, hue: 0, saturation: 0, light: 0}));
+  for (let i = 0; i < pixels.length; i += 4) {
+    const r = pixels[i], g = pixels[i+1], b = pixels[i+2];
+    const high = Math.max(r,g,b), low = Math.min(r,g,b);
+    const light = (high + low) / 2;
+    if (pixels[i+3] < 128 || light < 35 || light > 235) continue;
+    const delta = high - low;
+    const saturation = delta / (255 - Math.abs(2 * light - 255));
+    if (saturation < .26 || delta < 25) continue;
+    let hue;
+    if (high === r) hue = (g-b)/delta;
+    else if (high === g) hue = 2 + (b-r)/delta;
+    else hue = 4 + (r-g)/delta;
+    hue = (hue * 60 + 360) % 360;
+    const bin = bins[Math.floor(hue / 15)];
+    const weight = saturation * saturation;
+    bin.weight += weight;
+    bin.hue += hue * weight;
+    bin.saturation += saturation * weight;
+    bin.light += light * weight;
+  }
+  const best = bins.reduce((a,b) => a.weight >= b.weight ? a : b);
+  if (!best.weight) return null;
+  const hue = best.hue / best.weight;
+  const saturation = Math.min(1, Math.max(.72, best.saturation / best.weight * 1.2));
+  const light = Math.max(.5, Math.min(.62, best.light / best.weight / 255));
+  function rgb(angle, luminance = light) {
+    const amplitude = saturation * Math.min(luminance, 1-luminance);
+    return [0,8,4].map(offset => {
+      const k = (offset + angle / 30) % 12;
+      return Math.round(255 * (luminance - amplitude * Math.max(-1, Math.min(k-3, 9-k, 1))));
+    });
+  }
+  const tint = rgb(hue + 14, Math.min(.72, light + .06));
+  return [...rgb(hue), ...rgb(hue + 42), ...tint];
+}
+
+let albumColorSync = true, thumbnail = '', pendingCover = null, coverPalette = null;
+// Three RGB triples: primary, gradient endpoint, and interaction tint.
+function fallbackPalette(rgb) {
+  return [...rgb, 59,130,246, ...rgb];
+}
+let defaultPalette = fallbackPalette([56,232,255]);
+let palette = defaultPalette, destination = defaultPalette, origin = defaultPalette;
+let blendStart = -Infinity;
+
+function loadCover(value) {
+  const source = typeof value === 'string' ? value.trim() : '';
+  if (source === thumbnail) return;
+  thumbnail = source;
+  pendingCover = null;
+  coverPalette = null;
+  scheduleFrame();
+  if (!source || !albumColorSync) return;
+  const base64 = source.replace(/^data:image\/[\w.+-]+;base64,/i, '').replace(/\s/g, '');
+  if (!base64) return;
+  const mime = base64.startsWith('/9j/') ? 'jpeg' : 'png';
+  const image = new Image();
+  pendingCover = image;
+  image.onload = () => {
+    if (pendingCover !== image) return;
+    pendingCover = null;
+    try {
+      coverPalette = sampleCover(image);
+    } catch {
+      coverPalette = null;
+    }
+    scheduleFrame();
+  };
+  image.onerror = () => {
+    if (pendingCover === image) pendingCover = null;
+  };
+  image.src = 'data:image/' + mime + ';base64,' + base64;
+}
+
+function updatePalette(time, immediate = false) {
+  const playing = lastPacket === -Infinity || time - lastAudible < 1500;
+  const target = albumColorSync && playing && coverPalette ? coverPalette : defaultPalette;
+  if (target !== destination || immediate) {
+    destination = target;
+    origin = palette;
+    blendStart = immediate ? -Infinity : time;
+  }
+  if (palette === destination && !immediate) return false;
+  const t = Math.min(1, Math.max(0, (time - blendStart) / 1200));
+  const mix = t*t*(3 - 2*t);
+  palette = t === 1 ? destination : origin.map((v,i) => Math.round(v + (destination[i]-v)*mix));
+  const root = document.documentElement.style;
+  root.setProperty('--music-rgb', palette.slice(0,3).join(','));
+  root.setProperty('--music-tint-rgb', palette.slice(6).join(','));
+  audioAura.style.setProperty('--music-secondary', palette.slice(3,6).join(','));
+  updateGradient();
+  return t < 1;
+}
+
 window.livelyCurrentTrack = function(data) {
   let track = data;
   if (typeof data === 'string') {
@@ -728,6 +849,7 @@ window.livelyCurrentTrack = function(data) {
   const paused = track?.IsPaused === true || track?.IsPlaying === false;
   trackText = title && !paused ? [title, artist].filter(Boolean).join(' — ') : '';
   updateTicker();
+  loadCover(trackText ? track.Thumbnail : null);
 };
 
 window.livelyPropertyListener = function(name, val) {
@@ -747,7 +869,11 @@ window.livelyPropertyListener = function(name, val) {
   } else if ((name === 'accentColor' || name === 'milestoneColor') && /^#[0-9a-f]{6}$/i.test(val)) {
     const style = document.documentElement.style;
     const milestone = name === 'milestoneColor';
-    if (!milestone) { accent = val; sizeWave(); }
+    if (!milestone) {
+      defaultPalette = fallbackPalette(val.slice(1).match(/../g).map(pair => parseInt(pair,16)));
+      updatePalette(performance.now(), !albumColorSync);
+      scheduleFrame();
+    }
     style.setProperty(milestone ? '--milestone' : '--accent', val);
     style.setProperty(milestone ? '--milestone-rgb' : '--rgb',
       val.slice(1).match(/../g).map(pair => parseInt(pair,16)).join(','));
@@ -756,7 +882,7 @@ window.livelyPropertyListener = function(name, val) {
     scheduleLight();
   } else if (name === 'audioReactive') {
     audioReactive = val === true || val === 'true';
-    if (!audioReactive) lastAudible = -Infinity;
+    if (!audioReactive && !albumColorSync) lastAudible = -Infinity;
     scheduleFrame();
   } else if (name === 'audioSensitivity' && Number.isFinite(Number(val))) {
     audioSensitivity = Math.min(400, Math.max(50, Number(val)))/100;
@@ -774,6 +900,20 @@ window.livelyPropertyListener = function(name, val) {
   } else if (name === 'use24HourClock') {
     use24HourClock = val === true || val === 'true';
     clockSecond = undefined;
+    scheduleFrame();
+  } else if (name === 'albumColorSync') {
+    const enabled = val === true || val === 'true';
+    if (enabled === albumColorSync) return;
+    albumColorSync = enabled;
+    if (enabled) {
+      const saved = thumbnail;
+      thumbnail = '';
+      loadCover(saved);
+    } else {
+      pendingCover = null;
+      coverPalette = null;
+      updatePalette(performance.now(), true);
+    }
     scheduleFrame();
   } else if (name === 'showNowPlaying') {
     showNowPlaying = val === true || val === 'true';
