@@ -1,4 +1,6 @@
 {
+  "focusMinutes": { "type": "slider", "text": "Focus duration (minutes)", "min": 5, "max": 90, "step": 1, "value": 25 },
+  "autoStartFocus": { "type": "checkbox", "text": "Auto-start focus sessions", "value": true },
   "use24HourClock": { "type": "checkbox", "text": "Use 24-hour clock", "value": false },
   "startDate": { "type": "textbox", "text": "Start date (YYYY-MM-DD)", "value": "2026-08-17" },
   "graduationDate": { "type": "textbox", "text": "Graduation date (YYYY-MM-DD)", "value": "2030-05-31" },
