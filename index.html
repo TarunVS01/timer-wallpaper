@@ -119,6 +119,22 @@
   .milestones [data-milestone] .current::after {
     background: transparent; box-shadow: 0 0 10px 2px rgba(var(--milestone-rgb), .65);
   }
+  .milestones .dot.dot--halfway {
+    border-color: var(--milestone);
+    box-shadow: 0 0 0 2px #07090d, 0 0 0 3.5px rgba(var(--milestone-rgb), .75),
+                0 0 10px rgba(var(--milestone-rgb), .35);
+  }
+  .milestones .dot.dot--graduation {
+    border: 1.5px solid var(--milestone);
+    border-radius: 2px;
+    transform: rotate(45deg) scale(calc(.92 * var(--bass-scale, 1)));
+    box-shadow: 0 0 8px rgba(var(--milestone-rgb), .55),
+                0 0 18px rgba(var(--milestone-rgb), .25);
+  }
+  .milestones .dot--graduation:not(.done):not(.current) {
+    background: rgba(var(--milestone-rgb), .22);
+  }
+  .milestones .cell:hover .dot--graduation { transform: rotate(45deg) scale(1.28); }
   @keyframes breathe { from { opacity: .32; } to { opacity: 1; } }
   #equalizer {
     position: absolute; top: calc(100% + 8px); left: 0; width: 100%; height: 36px;
@@ -209,6 +225,8 @@ const dots = Array.from({length: total}, (_, i) => {
   cell.dataset.week = i;
   if ((i+1)%26 === 0) cell.dataset.milestone = '';
   dot.className = 'dot';
+  if (i+1 === 104) dot.classList.add('dot--halfway');
+  if (i+1 === total) dot.classList.add('dot--graduation');
   cell.append(dot);
   matrix.append(cell);
   return dot;
@@ -262,7 +280,10 @@ function render(now) {
       currentDot.style.removeProperty('--bass-scale');
       currentDot.style.removeProperty('--bass-glow');
     }
-    dots.forEach((dot,i) => { dot.className = 'dot' + (i < done ? ' done' : i === active ? ' current' : ''); });
+    dots.forEach((dot,i) => {
+      dot.classList.toggle('done', i < done);
+      dot.classList.toggle('current', i === active);
+    });
     currentDot = dots[active] || null;
     labels.forEach((label,row) => label.classList.toggle('active', row === Math.floor(active/26)));
     previousWeek = active;
@@ -287,8 +308,8 @@ function updateTooltip() {
   const milestone = showMilestones && week%26 === 0;
   let text = 'SEM ' + semester + ' • WEEK ' + pad((week-1)%26+1);
   if (milestone) {
-    if (week === total) text = classLabel.trim() ? 'GRADUATION • ' + classLabel : 'GRADUATION';
-    else if (week === 104) text = 'HALFWAY POINT • 50% (SEM 04 END)';
+    if (week === total) text = classLabel.trim() ? '◆ GRADUATION • ' + classLabel : '◆ GRADUATION';
+    else if (week === 104) text = '★ HALFWAY POINT • 50% (SEM 04 END)';
     else text = 'MILESTONE • END OF SEM ' + semester;
   }
   tip.classList.toggle('milestone', milestone);
@@ -449,7 +470,7 @@ function drawLight() {
   beam.style.opacity = strength/2;
   beam.style.transform = 'translate3d('+x+'px,'+y+'px,0)';
   centers.forEach(([cx,cy],i) => {
-    const proximity = strength && dots[i].className === 'dot' ? Math.max(0,1-Math.hypot(cx-x,cy-y)/160) : 0;
+    const proximity = strength && i > previousWeek ? Math.max(0,1-Math.hypot(cx-x,cy-y)/160) : 0;
     const level = Math.round(255*proximity*strength/2);
     if (levels[i] !== level) {
       dots[i].style.setProperty('--light',level/255);
