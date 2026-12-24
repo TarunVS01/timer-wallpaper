@@ -198,6 +198,11 @@
   @media (prefers-reduced-motion: reduce) {
     #audioAura { animation: none; }
   }
+  #matteGrain {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-repeat: repeat; background-size: 128px 128px;
+    opacity: .025; mix-blend-mode: overlay;
+  }
   #corners {
     position: fixed; inset: 28px 28px 68px; pointer-events: none; z-index: 1;
   }
@@ -259,20 +264,44 @@
     .current::after { animation: none; opacity: .7; }
     .dot { transition: none; }
   }
+  #matrixArea { position: relative; width: 100%; }
+  #weekday {
+    display: block; margin-inline: auto; pointer-events: auto;
+    cursor: pointer; user-select: none; transition: text-shadow .25s ease;
+  }
+  #weekday:hover { text-shadow: 0 0 12px rgba(255,255,255,.28); }
+  .calendar { z-index: 1; }
+  .calendar, #equalizer, #nowPlaying {
+    transition: transform .5s cubic-bezier(.22, 1, .36, 1);
+  }
+  #matrix, #countdowns, footer, #tip {
+    transition: opacity .45s cubic-bezier(.22, 1, .36, 1), scale .45s cubic-bezier(.22, 1, .36, 1);
+  }
+  .zen-mode :is(#matrix, #countdowns, footer, #tip) {
+    opacity: 0; pointer-events: none; scale: .98;
+  }
+  .zen-mode .calendar, .zen-mode #equalizer { transform: translateY(var(--zen-offset)); }
+  .zen-mode #nowPlaying { transform: translate(-50%, var(--zen-offset)); }
+  @media (prefers-reduced-motion: reduce) {
+    .calendar, #equalizer, #nowPlaying, #matrix, #countdowns, footer, #tip { transition: none; }
+  }
 </style>
 </head>
 <body>
 <div id="audioAura" aria-hidden="true"></div>
 <div id="beam" aria-hidden="true"></div>
+<div id="matteGrain" aria-hidden="true"></div>
 <div id="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <header class="calendar" aria-label="Local date and time">
-  <div id="weekday"></div>
+  <button type="button" id="weekday" aria-pressed="false" title="Toggle Zen Mode"></button>
   <div id="calendarDate"></div>
   <button id="localTime" type="button" aria-label="Toggle focus timer" aria-controls="countdowns" aria-pressed="false"></button>
 </header>
 <main>
-  <div id="matrix" class="milestones" role="img" aria-label="Degree progress across eight semesters">
-    <div id="semesterLabels" aria-hidden="true"></div>
+  <div id="matrixArea">
+    <div id="matrix" class="milestones" role="img" aria-label="Degree progress across eight semesters">
+      <div id="semesterLabels" aria-hidden="true"></div>
+    </div>
     <canvas id="equalizer" aria-hidden="true"></canvas>
   </div>
   <div id="countdowns">
@@ -293,6 +322,22 @@
 <script>
 'use strict';
 const el = id => document.getElementById(id);
+// Rasterize once. CSS repeats the same tile across the background layers.
+function createGrainTile() {
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = 128;
+  const ctx = tile.getContext('2d');
+  const noise = ctx.createImageData(tile.width, tile.height);
+  for (let i = 0; i < noise.data.length; i += 4) {
+    const shade = Math.floor(Math.random() * 256);
+    noise.data[i] = noise.data[i+1] = noise.data[i+2] = shade;
+    noise.data[i+3] = 255;
+  }
+  ctx.putImageData(noise, 0, 0);
+  return 'url(' + tile.toDataURL() + ')';
+}
+el('matteGrain').style.backgroundImage = createGrainTile();
+
 const matrix = el('matrix'), beam = el('beam'), tip = el('tip');
 const milliseconds = el('milliseconds');
 const total = 208, pad = n => String(n).padStart(2, '0');
@@ -406,7 +451,7 @@ function updateTooltip() {
 matrix.addEventListener('mouseleave', () => {
   hoveredCell = null;
   labels.forEach(label => label.classList.remove('hovered'));
-  tip.hidden = true;
+  if (!matrix.inert) tip.hidden = true;
 });
 let centers = [], x = 0, y = 0, tx = 0, ty = 0, visible = false, strength = 0, intensity = 1;
 let frame = 0, idleTimer, lightNeedsUpdate = false;
@@ -565,8 +610,51 @@ function drawSonar(time) {
   }
   updateRipples();
 }
+const weekdayButton = el('weekday');
+const calendar = weekdayButton.parentElement;
+const ticker = el('nowPlaying');
+
+// Layout offsets exclude animated transforms, even during a rapid toggle.
+function positionZen() {
+  const gap = Math.min(32, innerHeight * .032);
+  const height = calendar.offsetHeight + gap + equalizer.offsetHeight + 16 + ticker.offsetHeight;
+  const top = (innerHeight - 60 - height) / 2;
+  const waveTop = top + calendar.offsetHeight + gap;
+  const mainTop = ticker.parentElement.offsetTop;
+  const normalWaveTop = mainTop + equalizer.parentElement.offsetTop + equalizer.offsetTop;
+  const normalTickerTop = mainTop + ticker.offsetTop;
+  calendar.style.setProperty('--zen-offset', (top - calendar.offsetTop) + 'px');
+  equalizer.style.setProperty('--zen-offset', (waveTop - normalWaveTop) + 'px');
+  ticker.style.setProperty('--zen-offset', (waveTop + equalizer.offsetHeight + 16 - normalTickerTop) + 'px');
+}
+
+function setZenMode(enabled) {
+  if (document.body.classList.contains('zen-mode') === enabled) return;
+  if (enabled) {
+    positionZen();
+    hoveredCell = null;
+    labels.forEach(label => label.classList.remove('hovered'));
+  } else {
+    tip.hidden = true;
+  }
+  document.body.classList.toggle('zen-mode', enabled);
+  weekdayButton.setAttribute('aria-pressed', String(enabled));
+  matrix.inert = enabled;
+  el('countdowns').inert = enabled;
+  document.querySelector('footer').inert = enabled;
+}
+
+weekdayButton.addEventListener('click', event => {
+  event.stopPropagation();
+  setZenMode(!document.body.classList.contains('zen-mode'));
+});
+matrix.addEventListener('transitionend', event => {
+  if (event.target === matrix && event.propertyName === 'scale' && !matrix.inert) measure();
+});
+
 function measure() {
   sizeWave();
+  positionZen();
   centers = dots.map(dot => {
     const r = dot.parentElement.getBoundingClientRect();
     return [r.left+r.width/2, r.top+r.height/2];
@@ -659,6 +747,7 @@ function updateFrame(time) {
     const displayHour = use24HourClock ? pad(hour) : String(hour % 12 || 12);
     const period = use24HourClock ? '' : (hour < 12 ? ' AM' : ' PM');
     write('localTime', '- ' + displayHour + ':' + pad(local.getMinutes()) + period + ' -');
+    if (clockSecond === undefined) positionZen();
     clockSecond = Math.floor(now/1000);
   }
   const remaining = Math.max(0, end-now);
@@ -733,50 +822,95 @@ function updateTicker() {
   trackLines[activeLine].setAttribute('aria-hidden', String(!visible));
 }
 
-// Group similar hues so a vivid area outweighs scattered single pixels.
-function sampleCover(image) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 24;
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(image, 0, 0, 24, 24);
-  const pixels = ctx.getImageData(0, 0, 24, 24).data;
-  const bins = Array.from({length: 24}, () => ({weight: 0, hue: 0, saturation: 0, light: 0}));
-  for (let i = 0; i < pixels.length; i += 4) {
-    const r = pixels[i], g = pixels[i+1], b = pixels[i+2];
-    const high = Math.max(r,g,b), low = Math.min(r,g,b);
-    const light = (high + low) / 2;
-    if (pixels[i+3] < 128 || light < 35 || light > 235) continue;
-    const delta = high - low;
-    const saturation = delta / (255 - Math.abs(2 * light - 255));
-    if (saturation < .26 || delta < 25) continue;
-    let hue;
-    if (high === r) hue = (g-b)/delta;
-    else if (high === g) hue = 2 + (b-r)/delta;
-    else hue = 4 + (r-g)/delta;
-    hue = (hue * 60 + 360) % 360;
-    const bin = bins[Math.floor(hue / 15)];
-    const weight = saturation * saturation;
-    bin.weight += weight;
-    bin.hue += hue * weight;
-    bin.saturation += saturation * weight;
-    bin.light += light * weight;
-  }
-  const best = bins.reduce((a,b) => a.weight >= b.weight ? a : b);
-  if (!best.weight) return null;
-  const hue = best.hue / best.weight;
-  const saturation = Math.min(1, Math.max(.72, best.saturation / best.weight * 1.2));
-  const light = Math.max(.5, Math.min(.62, best.light / best.weight / 255));
-  function rgb(angle, luminance = light) {
-    const amplitude = saturation * Math.min(luminance, 1-luminance);
-    return [0,8,4].map(offset => {
-      const k = (offset + angle / 30) % 12;
-      return Math.round(255 * (luminance - amplitude * Math.max(-1, Math.min(k-3, 9-k, 1))));
-    });
-  }
-  const tint = rgb(hue + 14, Math.min(.72, light + .06));
-  return [...rgb(hue), ...rgb(hue + 42), ...tint];
+function coverHsl(r, g, b) {
+  const high = Math.max(r,g,b), low = Math.min(r,g,b);
+  const light = (high + low) / 510;
+  const delta = high - low;
+  if (!delta) return {hue: 0, saturation: 0, light};
+  const saturation = delta / (255 - Math.abs(high + low - 255));
+  let hue;
+  if (high === r) hue = (g-b)/delta;
+  else if (high === g) hue = 2 + (b-r)/delta;
+  else hue = 4 + (r-g)/delta;
+  return {hue: (hue * 60 + 360) % 360, saturation, light};
 }
 
+function coverRgb({hue, saturation, light}) {
+  const amplitude = saturation * Math.min(light, 1-light);
+  return [0,8,4].map(offset => {
+    const k = (offset + hue / 30) % 12;
+    return Math.round(255 * (light - amplitude * Math.max(-1, Math.min(k-3, 9-k, 1))));
+  });
+}
+
+function hueDistance(a, b) {
+  const gap = Math.abs(a-b);
+  return Math.min(gap, 360-gap);
+}
+
+function sampleCover(image) {
+  const size = 48;
+  const width = image.naturalWidth, height = image.naturalHeight;
+  const side = Math.min(width, height) * .7;
+  if (!side) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(image, (width-side)/2, (height-side)/2, side, side, 0, 0, size, size);
+  const pixels = ctx.getImageData(0, 0, size, size).data;
+  const bins = Array.from({length: 36}, () => ({weight: 0, r: 0, g: 0, b: 0}));
+  let colorful = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i+3] < 128) continue;
+    const r = pixels[i], g = pixels[i+1], b = pixels[i+2];
+    const {hue, saturation, light} = coverHsl(r,g,b);
+    if (light < .12 || light > .90 || saturation < .15) continue;
+    colorful++;
+    const bin = bins[Math.floor(hue / 10)];
+    const weight = Math.pow(saturation, 1.4) * (1 - Math.abs(light - .5) * 1.3);
+    bin.weight += weight;
+    bin.r += r * weight;
+    bin.g += g * weight;
+    bin.b += b * weight;
+  }
+  if (colorful < size * size * .1) return null;
+
+  // Wrap around red so 359 and 0 degrees contribute to the same cluster.
+  function cluster(index) {
+    let r = 0, g = 0, b = 0, weight = 0;
+    for (let offset = -1; offset <= 1; offset++) {
+      const bin = bins[(index + offset + bins.length) % bins.length];
+      r += bin.r;
+      g += bin.g;
+      b += bin.b;
+      weight += bin.weight;
+    }
+    const color = coverHsl(r/weight, g/weight, b/weight);
+    color.light = Math.min(.68, Math.max(.46, color.light));
+    return color;
+  }
+
+  const winner = bins.reduce((best, bin, i) => bin.weight > bins[best].weight ? i : best, 0);
+  const primary = cluster(winner);
+  let secondary = null, bestWeight = 0;
+  bins.forEach((bin, i) => {
+    if (bin.weight < bins[winner].weight * .25 || bin.weight <= bestWeight) return;
+    const bucket = coverHsl(bin.r/bin.weight, bin.g/bin.weight, bin.b/bin.weight);
+    if (hueDistance(primary.hue, bucket.hue) < 35) return;
+    const candidate = cluster(i);
+    if (hueDistance(primary.hue, candidate.hue) < 35) return;
+    secondary = candidate;
+    bestWeight = bin.weight;
+  });
+  const tint = coverRgb(secondary ?? {
+    hue: primary.hue + 10,
+    saturation: primary.saturation,
+    light: primary.light + .06
+  });
+  return [...coverRgb(primary), ...tint, ...tint];
+}
+
+let cachedThumbnail = '', cachedPalette = null;
 let albumColorSync = true, thumbnail = '', pendingCover = null, coverPalette = null;
 // Three RGB triples: primary, gradient endpoint, and interaction tint.
 function fallbackPalette(rgb) {
@@ -791,26 +925,36 @@ function loadCover(value) {
   if (source === thumbnail) return;
   thumbnail = source;
   pendingCover = null;
-  coverPalette = null;
-  scheduleFrame();
-  if (!source || !albumColorSync) return;
+  if (!source || !albumColorSync || source === cachedThumbnail) {
+    coverPalette = source && albumColorSync ? cachedPalette : null;
+    scheduleFrame();
+    return;
+  }
+  // Keep the previous colors until the next cover is decoded.
+  function finish(result) {
+    cachedThumbnail = source;
+    cachedPalette = result;
+    coverPalette = result;
+    pendingCover = null;
+    scheduleFrame();
+  }
   const base64 = source.replace(/^data:image\/[\w.+-]+;base64,/i, '').replace(/\s/g, '');
-  if (!base64) return;
+  if (!base64) return finish(null);
   const mime = base64.startsWith('/9j/') ? 'jpeg' : 'png';
   const image = new Image();
   pendingCover = image;
   image.onload = () => {
     if (pendingCover !== image) return;
-    pendingCover = null;
+    let result;
     try {
-      coverPalette = sampleCover(image);
+      result = sampleCover(image);
     } catch {
-      coverPalette = null;
+      result = null;
     }
-    scheduleFrame();
+    finish(result);
   };
   image.onerror = () => {
-    if (pendingCover === image) pendingCover = null;
+    if (pendingCover === image) finish(null);
   };
   image.src = 'data:image/' + mime + ';base64,' + base64;
 }
@@ -886,6 +1030,10 @@ window.livelyPropertyListener = function(name, val) {
     scheduleFrame();
   } else if (name === 'audioSensitivity' && Number.isFinite(Number(val))) {
     audioSensitivity = Math.min(400, Math.max(50, Number(val)))/100;
+  } else if (name === 'zenMode') {
+    setZenMode(val === true || val === 'true');
+  } else if (name === 'matteGrain') {
+    el('matteGrain').hidden = !(val === true || val === 'true');
   } else if (name === 'showCornerBrackets') {
     el('corners').hidden = !(val === true || val === 'true');
   } else if (name === 'clickSonar') {
